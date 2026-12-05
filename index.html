@@ -578,6 +578,28 @@
           <button type="button" class="btn-secondary btn-pdf-export ml-auto hidden md:inline-flex" data-pdf-title="Scénáře">Stáhnout PDF</button>
         </div>
 
+        <div class="card mb-6">
+          <div class="flex items-center justify-between mb-2 flex-wrap gap-2">
+            <h2 class="card-title">Uložené scénáře</h2>
+          </div>
+          <p class="text-xs t-muted mb-3">Uloží aktuální scénářové události a horizont pod názvem - pak je stačí jen nahrát jedním kliknutím, místo abys je zadával/a znovu.</p>
+          <form id="preset-save-form" class="flex flex-wrap gap-2 mb-3">
+            <input name="name" id="preset-name-input" maxlength="60" autocomplete="off" placeholder="Název scénáře (např. „Bez refinancování“)" class="input flex-1 min-w-[200px]" />
+            <button type="submit" class="btn-primary">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>
+              Uložit aktuální scénář
+            </button>
+          </form>
+          <div id="preset-card" class="hidden">
+            <div class="tbl-scroll"><table class="tbl">
+              <thead>
+                <tr><th>Název</th><th>Uloženo</th><th class="text-right">Události</th><th></th></tr>
+              </thead>
+              <tbody id="preset-tbody"></tbody>
+            </table></div>
+          </div>
+        </div>
+
         <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
           <div class="kpi-card kpi-card-equity kpi-clickable">
             <div class="kpi-label" id="sc-kpi-end-equity-label">Vlastní kapitál za 20 let</div>
