@@ -1099,6 +1099,13 @@ input[type='date'].input {
   background: var(--primary-soft);
   border-color: var(--primary-2);
 }
+.link-apply {
+  color: var(--pos-text);
+}
+.link-apply:hover {
+  background: var(--pos-soft);
+  border-color: var(--pos-border);
+}
 .link-delete {
   color: var(--neg-text);
 }

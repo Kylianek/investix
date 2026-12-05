@@ -47,6 +47,7 @@ function defaultState() {
     properties: [],
     loans: [],
     events: [],
+    scenarioPresets: [],
     settings: { ...DEFAULT_SETTINGS },
     scenario: { horizonYears: 20 },
     overview: { year: CURRENT_YEAR, period: 'year' },
@@ -70,6 +71,7 @@ function setState(next) {
   state.properties = Array.isArray(next.properties) ? next.properties : fallback.properties;
   state.loans = Array.isArray(next.loans) ? next.loans : fallback.loans;
   state.events = Array.isArray(next.events) ? next.events : fallback.events;
+  state.scenarioPresets = Array.isArray(next.scenarioPresets) ? next.scenarioPresets : fallback.scenarioPresets;
   const validSettings = next.settings && typeof next.settings.inflation_rate === 'number';
   replaceContents(state.settings, { ...DEFAULT_SETTINGS, ...(validSettings ? next.settings : {}) });
   const pick = (value, key, fallbackValue) => (value && typeof value[key] === 'number' ? value : fallbackValue);
@@ -658,6 +660,7 @@ function applyStateFromObject(parsed) {
   if (Array.isArray(parsed.properties)) state.properties = parsed.properties;
   if (Array.isArray(parsed.loans)) state.loans = parsed.loans;
   if (Array.isArray(parsed.events)) state.events = parsed.events;
+  if (Array.isArray(parsed.scenarioPresets)) state.scenarioPresets = parsed.scenarioPresets;
   if (parsed.settings) Object.assign(state.settings, parsed.settings);
   if (parsed.scenario) Object.assign(state.scenario, parsed.scenario);
   if (parsed.overview) Object.assign(state.overview, parsed.overview);
@@ -697,6 +700,7 @@ function stateSnapshot() {
     properties: state.properties,
     loans: state.loans,
     events: state.events,
+    scenarioPresets: state.scenarioPresets,
     settings: state.settings,
     scenario: state.scenario,
     overview: state.overview,
@@ -3609,6 +3613,78 @@ function submitEventForm(e) {
   showSuccessToast(id ? 'Událost upravena' : 'Událost přidána');
 }
 
+/* ---------- ULOŽENÉ SCÉNÁŘE (archiv) ---------- */
+
+const PRESET_ICON_APPLY =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>';
+const PRESET_ICON_DELETE =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>';
+
+function renderScenarioPresets() {
+  const card = document.getElementById('preset-card');
+  if (!card) return;
+  const presets = state.scenarioPresets;
+  card.classList.toggle('hidden', !presets.length);
+  document.getElementById('preset-tbody').innerHTML = presets
+    .map(
+      (p) => `<tr>
+        <td class="font-medium">${escapeHtml(p.name)}</td>
+        <td><span class="num t-muted">${fmtDate(p.created_at)}</span></td>
+        <td class="text-right"><span class="num">${p.events.length}</span></td>
+        <td class="text-right whitespace-nowrap">
+          <button type="button" class="link-btn link-apply" data-apply-preset="${p.id}" title="Nahrát tento scénář" aria-label="Nahrát tento scénář">${PRESET_ICON_APPLY}<span class="lbl">Použít</span></button>
+          <button type="button" class="link-btn link-delete" data-delete-preset="${p.id}" title="Smazat" aria-label="Smazat">${PRESET_ICON_DELETE}<span class="lbl">Smazat</span></button>
+        </td>
+      </tr>`
+    )
+    .join('');
+  card.querySelectorAll('[data-apply-preset]').forEach((btn) => btn.addEventListener('click', () => applyScenarioPreset(btn.dataset.applyPreset)));
+  card.querySelectorAll('[data-delete-preset]').forEach((btn) => btn.addEventListener('click', () => deleteScenarioPreset(btn.dataset.deletePreset)));
+}
+
+function submitPresetSaveForm(e) {
+  e.preventDefault();
+  const f = e.target;
+  const name = cleanText(f.elements['name'].value);
+  if (!name) {
+    f.elements['name'].focus();
+    return;
+  }
+  state.scenarioPresets.push({
+    id: uid(),
+    name,
+    created_at: new Date().toISOString(),
+    horizonYears: state.scenario.horizonYears,
+    events: JSON.parse(JSON.stringify(state.events)),
+  });
+  saveState();
+  f.reset();
+  renderScenarioPresets();
+  showSuccessToast('Scénář uložen');
+}
+
+async function applyScenarioPreset(id) {
+  const preset = state.scenarioPresets.find((p) => p.id === id);
+  if (!preset) return;
+  if (!(await customConfirm(`Nahrát scénář „${preset.name}“? Přepíše to aktuální scénářové události.`, 'Nahrát', 'Zrušit'))) return;
+  state.events = JSON.parse(JSON.stringify(preset.events));
+  if (Number(preset.horizonYears) > 0) state.scenario.horizonYears = Number(preset.horizonYears);
+  eventTargets = [];
+  resetEventForm();
+  saveState();
+  renderCalculations();
+  showSuccessToast(`Scénář „${preset.name}“ nahrán`);
+}
+
+async function deleteScenarioPreset(id) {
+  const preset = state.scenarioPresets.find((p) => p.id === id);
+  if (!preset) return;
+  if (!(await customConfirm(`Smazat uložený scénář „${preset.name}“?`, 'Smazat'))) return;
+  state.scenarioPresets = state.scenarioPresets.filter((p) => p.id !== id);
+  saveState();
+  renderScenarioPresets();
+}
+
 /* ---------- SCÉNÁŘE (predikce) ---------- */
 
 function runProjection(horizonYears, properties, loans, startYear) {
@@ -3629,6 +3705,7 @@ function shortEventLabel(ev) {
 }
 
 function renderScenario() {
+  renderScenarioPresets();
   const horizon = state.scenario.horizonYears;
   setValueIfNotFocused(document.getElementById('scenario-horizon'), horizon);
   document.getElementById('sc-kpi-end-equity-label').textContent = `Vlastní kapitál za ${horizon} let`;
@@ -4053,6 +4130,7 @@ function wireForms() {
     ['refi-form', submitRefiForm],
     ['extra-form', submitExtraForm],
     ['event-form', submitEventForm],
+    ['preset-save-form', submitPresetSaveForm],
   ];
   for (const [id, handler] of forms) {
     const form = document.getElementById(id);
